@@ -10,6 +10,8 @@ default-profile = "release"
 sources = [
   "ContextMenuInstaller.ixx",
   "ContextMenuInstaller.cpp",
+  "InstalledAppManager.ixx",
+  "InstalledAppManager.cpp",
   "Updater.ixx",
   "Updater.cpp",
   "Cli.ixx",
@@ -18,6 +20,8 @@ sources = [
   "Gui/Win32Ui.cpp",
   "Gui/AppProfileDialog.ixx",
   "Gui/AppProfileDialog.cpp",
+  "Gui/InstalledAppDialog.ixx",
+  "Gui/InstalledAppDialog.cpp",
   "Gui/MainWindow.ixx",
   "Gui/MainWindow.cpp",
   "Gui/MainWindow.LaunchTab.cpp",
@@ -45,6 +49,7 @@ ldflags = [
   "-lcomdlg32",
   "-lcrypt32",
   "-lwinhttp",
+  "-lversion",
   "-Wl,/SUBSYSTEM:WINDOWS",
 ]
 

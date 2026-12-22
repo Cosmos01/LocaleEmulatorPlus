@@ -16,6 +16,7 @@ enum class GuiStartMode
     None,           // 纯 CLI 执行完毕，直接以 exitCode 退出
     MainWindow,     // 打开主界面（默认首页）
     ManageApp,      // 直接打开指定程序的专属配置编辑对话框
+    InstalledApp,   // 打开「清理已安装列表与游戏注册表」对话框
     ShortcutTarget, // 打开首页并自动填入目标路径（准备创建快捷方式）
 };
 

@@ -213,7 +213,9 @@ def packDirectoryToZip(srcDir: Path, zipPath: Path) -> None:
         for filePath in sorted(srcDir.rglob("*")):
             if filePath.is_file():
                 rel = filePath.relative_to(srcDir)
-                if rel.parts[0] in ("config.toml", "Log"):
+                if rel.parts[0] in ("config.toml", "Log", "reg_captures"):
+                    continue
+                if len(rel.parts) >= 2 and rel.parts[0].lower() == "magpie" and rel.parts[1].lower() in ("logs", "cache"):
                     continue
                 zf.write(filePath, Path(kZipRootName) / rel)
 
@@ -249,6 +251,20 @@ def copyCoreDlls(coreDir: Path, distDir: Path, dryRun: bool) -> None:
             else:
                 shutil.copy2(src, distDir / name)
                 print(f"[copy] {name}", flush=True)
+
+
+def copyBundledMagpie(magpieSrc: Path, distDir: Path, dryRun: bool) -> None:
+    if not (magpieSrc / "Magpie.exe").is_file():
+        print(f"[warn] Bundled Magpie not found: {magpieSrc / 'Magpie.exe'}", flush=True)
+        return
+    dst = distDir / "Magpie"
+    if dryRun:
+        print(f"[copy] {magpieSrc} -> {dst}", flush=True)
+        return
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(magpieSrc, dst, ignore=shutil.ignore_patterns("logs", "cache"))
+    print(f"[copy] Magpie -> {dst}", flush=True)
 
 
 def createPortableZip(distDir: Path, dryRun: bool) -> Path:
@@ -293,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
                 shutil.copytree(kScriptRoot / "packaging" / "Assets", distDir / "Assets")
 
             copyCoreDlls(options.coreDir.resolve(), distDir, options.dryRun)
+            copyBundledMagpie(kScriptRoot / "packaging" / "Magpie", distDir, options.dryRun)
 
             if not options.skipSparse:
                 buildSparsePackage(distDir, options.sdkRoot, options.sdkVersion,

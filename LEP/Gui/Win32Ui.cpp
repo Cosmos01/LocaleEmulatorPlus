@@ -5,6 +5,7 @@ module;
 #include <CommCtrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 
 module LEP.Gui.Win32Ui;
 
@@ -273,6 +274,52 @@ std::optional<fs::path> browseSaveShortcutFile(const HWND owner, const fs::path&
         return std::nullopt;
     }
     return fs::path(fileBuf);
+}
+
+std::optional<fs::path> browseSelectFolder(const HWND owner, const fs::path& initialDir)
+{
+    const HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool needUninit = SUCCEEDED(comHr);
+
+    IFileOpenDialog* pDialog = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pDialog));
+    if (FAILED(hr) || !pDialog) {
+        if (needUninit) CoUninitialize();
+        return std::nullopt;
+    }
+
+    DWORD options = 0;
+    if (SUCCEEDED(pDialog->GetOptions(&options))) {
+        pDialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
+    }
+
+    std::error_code ec;
+    if (!initialDir.empty() && fs::is_directory(initialDir, ec)) {
+        IShellItem* pInitFolder = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(initialDir.c_str(), nullptr, IID_PPV_ARGS(&pInitFolder))) && pInitFolder) {
+            pDialog->SetFolder(pInitFolder);
+            pInitFolder->Release();
+        }
+    }
+
+    std::optional<fs::path> result;
+    if (SUCCEEDED(pDialog->Show(owner))) {
+        IShellItem* pItem = nullptr;
+        if (SUCCEEDED(pDialog->GetResult(&pItem)) && pItem) {
+            PWSTR pszPath = nullptr;
+            if (SUCCEEDED(pItem->GetDisplayName(SIGDN_FILESYSPATH, &pszPath)) && pszPath) {
+                result = fs::path(pszPath);
+                CoTaskMemFree(pszPath);
+            }
+            pItem->Release();
+        }
+    }
+
+    pDialog->Release();
+    if (needUninit) {
+        CoUninitialize();
+    }
+    return result;
 }
 
 void centerWindow(const HWND hwnd, const HWND relativeTo)

@@ -278,6 +278,7 @@ bool MainWindow::handleLaunchCommand(const WORD id, const WORD notifyCode)
             .targetPath = targetPath,
             .profile = chosenProfile,
             .extraArguments = trimW(getControlText(m_launchArgsEdit)),
+            .magpiePath = m_config.magpiePath,
             .ownerWindow = m_hwnd,
         });
         if (!launchRes) {

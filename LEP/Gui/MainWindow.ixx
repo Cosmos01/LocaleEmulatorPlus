@@ -59,6 +59,14 @@ private:
         kIdProfAdminCheck,
         kIdProfSuspendCheck,
         kIdProfMenuCheck,
+        kIdProfDisableFullscreenCheck,
+        kIdProfMagpieCheck,
+        kIdProfRedirectSaveCheck,
+        kIdProfAutoMoveSavesCheck,
+        kIdProfSaveDirEdit,
+        kIdProfSaveDirBrowseBtn,
+        kIdProfProxyModeCombo,
+        kIdProfProxyAddrEdit,
         kIdProfSaveBtn,
         kIdGlobalAppList,
         kIdGlobalAppEditBtn,
@@ -78,6 +86,9 @@ private:
 
         // 页 4：设置与关于
         kIdSettingsLangCombo = 3401,
+        kIdSettingsMagpiePathEdit,
+        kIdSettingsMagpieBrowseBtn,
+        kIdSettingsMagpieOpenBtn,
         kIdSettingsOpenConfigDirBtn,
         kIdSettingsOpenLogDirBtn,
         kIdSettingsOpenAppDirBtn,
@@ -173,6 +184,14 @@ private:
     HWND m_profAdminCheck = nullptr;
     HWND m_profSuspendCheck = nullptr;
     HWND m_profMenuCheck = nullptr;
+    HWND m_profDisableFullscreenCheck = nullptr;
+    HWND m_profMagpieCheck = nullptr;
+    HWND m_profRedirectSaveCheck = nullptr;
+    HWND m_profAutoMoveSavesCheck = nullptr;
+    HWND m_profSaveDirEdit = nullptr;
+    HWND m_profSaveDirBrowseBtn = nullptr;
+    HWND m_profProxyModeCombo = nullptr;
+    HWND m_profProxyAddrEdit = nullptr;
     HWND m_globalAppList = nullptr;
     HWND m_globalAppEditBtn = nullptr;
     HWND m_globalAppDelBtn = nullptr;
@@ -192,6 +211,8 @@ private:
 
     // 页 4 控件句柄
     HWND m_settingsLangCombo = nullptr;
+    HWND m_settingsMagpiePathEdit = nullptr;
+    HWND m_settingsMagpieStatusLabel = nullptr;
     HWND m_settingsCheckUpdateBtn = nullptr;
     bool m_updateCheckInFlight = false;
 };

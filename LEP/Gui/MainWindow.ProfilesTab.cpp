@@ -46,39 +46,39 @@ void MainWindow::buildProfilesTab(const HWND page)
 
     createLabel(page, m_font, m_i18n.tr("profiles", "name"), rightX, y + s(3), labelW, s(20));
     m_profNameEdit = createEdit(page, m_font, L"", fieldX, y, fieldW, s(24), kIdProfNameEdit);
-    y += s(34);
+    y += s(32);
 
     createLabel(page, m_font, m_i18n.tr("profiles", "locale"), rightX, y + s(4), labelW, s(20));
     m_profLocaleCombo = createComboBox(page, m_font, fieldX, y, fieldW, s(240), kIdProfLocaleCombo);
     for (const auto& loc : m_locales) {
         SendMessageW(m_profLocaleCombo, CB_ADDSTRING, 0, (LPARAM)loc.displayName.c_str());
     }
-    y += s(34);
+    y += s(32);
 
     createLabel(page, m_font, m_i18n.tr("profiles", "timezone"), rightX, y + s(4), labelW, s(20));
     m_profTzCombo = createComboBox(page, m_font, fieldX, y, fieldW, s(240), kIdProfTzCombo);
     for (const auto& tz : m_timezones) {
         SendMessageW(m_profTzCombo, CB_ADDSTRING, 0, (LPARAM)tz.displayName.c_str());
     }
-    y += s(34);
+    y += s(32);
 
     createLabel(page, m_font, m_i18n.tr("profiles", "reg_mode"), rightX, y + s(4), labelW, s(20));
     m_profRegCombo = createComboBox(page, m_font, fieldX, y, fieldW, s(120), kIdProfRegCombo);
     SendMessageW(m_profRegCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "reg_mode_0").c_str());
     SendMessageW(m_profRegCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "reg_mode_1").c_str());
     SendMessageW(m_profRegCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "reg_mode_2").c_str());
-    y += s(34);
+    y += s(32);
 
     createLabel(page, m_font, m_i18n.tr("profiles", "ui_mode"), rightX, y + s(4), labelW, s(20));
     m_profUiCombo = createComboBox(page, m_font, fieldX, y, fieldW, s(120), kIdProfUiCombo);
     SendMessageW(m_profUiCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "ui_mode_0").c_str());
     SendMessageW(m_profUiCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "ui_mode_1").c_str());
     SendMessageW(m_profUiCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "ui_mode_2").c_str());
-    y += s(34);
+    y += s(32);
 
     createLabel(page, m_font, m_i18n.tr("profiles", "arguments"), rightX, y + s(3), labelW, s(20));
     m_profArgsEdit = createEdit(page, m_font, L"", fieldX, y, fieldW, s(24), kIdProfArgsEdit);
-    y += s(32);
+    y += s(30);
 
     createLabel(page, m_font, m_i18n.tr("profiles", "tz_std_override"), rightX, y + s(3), labelW, s(20));
     const int dstLabelW = s(96);
@@ -91,16 +91,44 @@ void MainWindow::buildProfilesTab(const HWND page)
     m_profStdEdit = createEdit(page, m_font, L"", fieldX, y, stdEditW, s(24), kIdProfStdEdit);
     createLabel(page, m_font, m_i18n.tr("profiles", "tz_dst_override"), dstLabelX, y + s(3), dstLabelW, s(20));
     m_profDstEdit = createEdit(page, m_font, L"", dstEditX, y, dstEditW, s(24), kIdProfDstEdit);
-    y += s(34);
+    y += s(32);
 
     m_profMenuCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "show_in_main_menu"), fieldX, y, fieldW, s(22), kIdProfMenuCheck);
+    y += s(24);
+    m_profAdminCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "run_as_admin"), fieldX, y, s(162), s(22), kIdProfAdminCheck);
+    m_profSuspendCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "run_with_suspend"), fieldX + s(166), y, fieldW - s(166), s(22), kIdProfSuspendCheck);
+    y += s(24);
+    m_profDisableFullscreenCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "disable_fullscreen"), fieldX, y, fieldW, s(22), kIdProfDisableFullscreenCheck);
+    y += s(24);
+    m_profMagpieCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "magpie_auto_scale"), fieldX, y, fieldW, s(22), kIdProfMagpieCheck);
     y += s(26);
-    m_profAdminCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "run_as_admin"), fieldX, y, fieldW, s(22), kIdProfAdminCheck);
-    y += s(26);
-    m_profSuspendCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "run_with_suspend"), fieldX, y, fieldW, s(22), kIdProfSuspendCheck);
-    y += s(38);
 
-    createButton(page, m_boldFont, m_i18n.tr("profiles", "save"), fieldX, y, s(130), s(34), kIdProfSaveBtn, true);
+    m_profRedirectSaveCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "redirect_save_dir"), fieldX, y, fieldW, s(22), kIdProfRedirectSaveCheck);
+    y += s(24);
+    m_profAutoMoveSavesCheck = createCheckbox(page, m_font, m_i18n.tr("profiles", "auto_move_old_saves"), fieldX + s(16), y, fieldW - s(16), s(22), kIdProfAutoMoveSavesCheck);
+    y += s(26);
+
+    const int browseW = s(78);
+    const int browseGap = s(6);
+    createLabel(page, m_font, m_i18n.tr("profiles", "save_dir"), rightX, y + s(3), labelW, s(20));
+    m_profSaveDirEdit = createEdit(page, m_font, L"", fieldX, y, fieldW - browseW - browseGap, s(24), kIdProfSaveDirEdit);
+    m_profSaveDirBrowseBtn = createButton(page, m_font, m_i18n.tr("launch", "browse"),
+        fieldX + fieldW - browseW, y - s(1), browseW, s(26), kIdProfSaveDirBrowseBtn);
+    y += s(26);
+    createLabel(page, m_font, m_i18n.tr("profiles", "save_dir_hint"), fieldX, y, fieldW, s(20));
+    y += s(24);
+
+    createLabel(page, m_font, m_i18n.tr("profiles", "proxy_label"), rightX, y + s(4), labelW, s(20));
+    const int proxyComboW = s(92);
+    const int proxyGap = s(6);
+    m_profProxyModeCombo = createComboBox(page, m_font, fieldX, y, proxyComboW, s(120), kIdProfProxyModeCombo);
+    SendMessageW(m_profProxyModeCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "proxy_mode_0").c_str());
+    SendMessageW(m_profProxyModeCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "proxy_mode_1").c_str());
+    SendMessageW(m_profProxyModeCombo, CB_ADDSTRING, 0, (LPARAM)m_i18n.tr("profiles", "proxy_mode_2").c_str());
+    m_profProxyAddrEdit = createEdit(page, m_font, L"", fieldX + proxyComboW + proxyGap, y, fieldW - proxyComboW - proxyGap, s(24), kIdProfProxyAddrEdit);
+    y += s(30);
+
+    createButton(page, m_boldFont, m_i18n.tr("profiles", "save"), fieldX, y, s(130), s(32), kIdProfSaveBtn, true);
 }
 
 void MainWindow::refreshProfilesTab()
@@ -184,6 +212,18 @@ void MainWindow::loadSelectedProfileToForm()
     SendMessageW(m_profMenuCheck, BM_SETCHECK, p.showInMainMenu ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(m_profAdminCheck, BM_SETCHECK, p.runAsAdmin ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(m_profSuspendCheck, BM_SETCHECK, p.runWithSuspend ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(m_profDisableFullscreenCheck, BM_SETCHECK, p.disableFullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(m_profMagpieCheck, BM_SETCHECK, p.magpieAutoScale ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(m_profRedirectSaveCheck, BM_SETCHECK, p.redirectSaveDir ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(m_profAutoMoveSavesCheck, BM_SETCHECK, p.autoMoveOldSaves ? BST_CHECKED : BST_UNCHECKED, 0);
+    setControlText(m_profSaveDirEdit, p.saveDir);
+    EnableWindow(m_profAutoMoveSavesCheck, p.redirectSaveDir ? TRUE : FALSE);
+    EnableWindow(m_profSaveDirEdit, p.redirectSaveDir ? TRUE : FALSE);
+    EnableWindow(m_profSaveDirBrowseBtn, p.redirectSaveDir ? TRUE : FALSE);
+    const int proxyMode = std::clamp(p.proxyMode, 0, 2);
+    SendMessageW(m_profProxyModeCombo, CB_SETCURSEL, proxyMode, 0);
+    setControlText(m_profProxyAddrEdit, p.proxyAddress);
+    EnableWindow(m_profProxyAddrEdit, proxyMode != 0 ? TRUE : FALSE);
 }
 
 bool MainWindow::handleProfilesCommand(const WORD id, const WORD notifyCode)
@@ -275,6 +315,36 @@ bool MainWindow::handleProfilesCommand(const WORD id, const WORD notifyCode)
         return true;
     }
 
+    if (id == kIdProfRedirectSaveCheck && notifyCode == BN_CLICKED) {
+        const bool enabled = SendMessageW(m_profRedirectSaveCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        EnableWindow(m_profAutoMoveSavesCheck, enabled ? TRUE : FALSE);
+        EnableWindow(m_profSaveDirEdit, enabled ? TRUE : FALSE);
+        EnableWindow(m_profSaveDirBrowseBtn, enabled ? TRUE : FALSE);
+        return true;
+    }
+
+    if (id == kIdProfProxyModeCombo && notifyCode == CBN_SELCHANGE) {
+        const LRESULT mode = SendMessageW(m_profProxyModeCombo, CB_GETCURSEL, 0, 0);
+        const bool enabled = mode > 0;
+        EnableWindow(m_profProxyAddrEdit, enabled ? TRUE : FALSE);
+        if (enabled && trimW(getControlText(m_profProxyAddrEdit)).empty()) {
+            setControlText(m_profProxyAddrEdit, L"127.0.0.1:7890");
+        }
+        return true;
+    }
+
+    if (id == kIdProfSaveDirBrowseBtn) {
+        const std::wstring currentText = trimW(getControlText(m_profSaveDirEdit));
+        fs::path initialDir;
+        if (!currentText.empty() && currentText.find(L'%') == std::wstring::npos) {
+            initialDir = fs::path(currentText);
+        }
+        if (const auto picked = browseSelectFolder(m_hwnd, initialDir)) {
+            setControlText(m_profSaveDirEdit, picked->wstring());
+        }
+        return true;
+    }
+
     if (id == kIdProfSaveBtn) {
         if (m_selectedProfileIndex < 0 || m_selectedProfileIndex >= (int)m_config.profiles.size()) {
             return true;
@@ -289,6 +359,13 @@ bool MainWindow::handleProfilesCommand(const WORD id, const WORD notifyCode)
                 MessageBoxW(m_hwnd, m_i18n.tr("profiles", "name_duplicate").c_str(), m_i18n.tr("app", "error").c_str(), MB_OK | MB_ICONWARNING);
                 return true;
             }
+        }
+
+        const int proxyMode = (int)std::clamp<LRESULT>(SendMessageW(m_profProxyModeCombo, CB_GETCURSEL, 0, 0), 0, 2);
+        const std::wstring proxyAddr = trimW(getControlText(m_profProxyAddrEdit));
+        if (proxyMode != 0 && !parseProxyAddress(proxyAddr)) {
+            MessageBoxW(m_hwnd, m_i18n.tr("profiles", "proxy_invalid").c_str(), m_i18n.tr("app", "error").c_str(), MB_OK | MB_ICONWARNING);
+            return true;
         }
 
         auto& p = m_config.profiles[(size_t)m_selectedProfileIndex];
@@ -307,6 +384,13 @@ bool MainWindow::handleProfilesCommand(const WORD id, const WORD notifyCode)
         p.showInMainMenu = SendMessageW(m_profMenuCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
         p.runAsAdmin = SendMessageW(m_profAdminCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
         p.runWithSuspend = SendMessageW(m_profSuspendCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.disableFullscreen = SendMessageW(m_profDisableFullscreenCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.magpieAutoScale = SendMessageW(m_profMagpieCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.redirectSaveDir = SendMessageW(m_profRedirectSaveCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.autoMoveOldSaves = SendMessageW(m_profAutoMoveSavesCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.saveDir = trimW(getControlText(m_profSaveDirEdit));
+        p.proxyMode = proxyMode;
+        p.proxyAddress = proxyAddr;
 
         if (auto res = saveGlobalConfig(m_configPath, m_config); !res) {
             MessageBoxW(m_hwnd, res.error().c_str(), m_i18n.tr("app", "error").c_str(), MB_OK | MB_ICONERROR);

@@ -55,9 +55,25 @@ void MainWindow::buildSettingsTab(const HWND page)
         createLabel(page, m_font, badge + c.fileName + L"  -  " + stateText, innerX, cy, boxW - s(28), s(20));
         cy += s(24);
     }
-    y += boxH + s(16);
+    y += boxH + s(14);
 
-    // 3. 快捷打开目录按钮 + 便携版检查更新按钮（Store 版不显示更新检查，走微软商店自动更新）
+    // 3. Magpie 便携版窗口放大联动
+    const int magpieBoxH = s(96);
+    createGroupBox(page, m_boldFont, m_i18n.tr("settings", "magpie_group"), margin, y, boxW, magpieBoxH);
+    const int my = y + s(24);
+    const int openBtnW = s(106);
+    const int browseBtnW = s(78);
+    const int btnGap = s(6);
+    createLabel(page, m_font, m_i18n.tr("settings", "magpie_path_label"), innerX, my + s(3), s(96), s(20));
+    const int editX = innerX + s(100);
+    const int editW = boxW - s(28) - s(100) - browseBtnW - openBtnW - btnGap * 2;
+    m_settingsMagpiePathEdit = createEdit(page, m_font, m_config.magpiePath, editX, my, editW, s(24), kIdSettingsMagpiePathEdit, ES_READONLY);
+    createButton(page, m_font, m_i18n.tr("launch", "browse"), editX + editW + btnGap, my - s(1), browseBtnW, s(26), kIdSettingsMagpieBrowseBtn);
+    createButton(page, m_font, m_i18n.tr("settings", "magpie_open"), editX + editW + btnGap + browseBtnW + btnGap, my - s(1), openBtnW, s(26), kIdSettingsMagpieOpenBtn);
+    m_settingsMagpieStatusLabel = createLabel(page, m_font, L"", innerX, my + s(34), boxW - s(28), s(32));
+    y += magpieBoxH + s(14);
+
+    // 4. 快捷打开目录按钮 + 便携版检查更新按钮（Store 版不显示更新检查，走微软商店自动更新）
     createButton(page, m_font, m_i18n.tr("settings", "open_config_dir"), margin, y, s(140), s(30), kIdSettingsOpenConfigDirBtn);
     createButton(page, m_font, m_i18n.tr("settings", "open_log_dir"), margin + s(152), y, s(140), s(30), kIdSettingsOpenLogDirBtn);
     createButton(page, m_font, m_i18n.tr("settings", "open_app_dir"), margin + s(304), y, s(140), s(30), kIdSettingsOpenAppDirBtn);
@@ -113,7 +129,19 @@ void MainWindow::handleUpdateCheckDone(const LPARAM lParam)
 
 void MainWindow::refreshSettingsTab()
 {
-    // 静态信息在构造与重建页面时已就绪
+    if (m_settingsMagpiePathEdit) {
+        setControlText(m_settingsMagpiePathEdit, m_config.magpiePath);
+    }
+    if (m_settingsMagpieStatusLabel) {
+        const fs::path resolved = resolveMagpiePath(m_appDir, m_config.magpiePath);
+        if (!resolved.empty()) {
+            setControlText(m_settingsMagpieStatusLabel,
+                m_i18n.tr("settings", "magpie_status_ready") + resolved.wstring());
+        }
+        else {
+            setControlText(m_settingsMagpieStatusLabel, m_i18n.tr("settings", "magpie_status_missing"));
+        }
+    }
 }
 
 bool MainWindow::handleSettingsCommand(const WORD id, const WORD notifyCode)
@@ -128,6 +156,30 @@ bool MainWindow::handleSettingsCommand(const WORD id, const WORD notifyCode)
                 m_i18n.load(m_appDir, m_config.language);
                 rebuildUi();
             }
+        }
+        return true;
+    }
+
+    if (id == kIdSettingsMagpieBrowseBtn) {
+        const fs::path cur = resolveMagpiePath(m_appDir, m_config.magpiePath);
+        const fs::path initDir = !cur.empty() ? cur.parent_path() : m_appDir;
+        if (const auto chosen = browseOpenTargetFile(m_hwnd, initDir)) {
+            m_config.magpiePath = chosen->wstring();
+            (void)saveGlobalConfig(m_configPath, m_config);
+            refreshSettingsTab();
+            setStatus(m_i18n.tr("profiles", "saved_ok"));
+        }
+        return true;
+    }
+
+    if (id == kIdSettingsMagpieOpenBtn) {
+        const fs::path resolved = resolveMagpiePath(m_appDir, m_config.magpiePath);
+        if (resolved.empty()) {
+            MessageBoxW(m_hwnd, m_i18n.tr("settings", "magpie_status_missing").c_str(),
+                m_i18n.tr("app", "info").c_str(), MB_OK | MB_ICONINFORMATION);
+        }
+        else {
+            ShellExecuteW(m_hwnd, L"open", resolved.c_str(), nullptr, resolved.parent_path().c_str(), SW_SHOWNORMAL);
         }
         return true;
     }

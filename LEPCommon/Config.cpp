@@ -6,6 +6,7 @@ module;
 module LEPCommon.Config;
 
 import LEPCommon.StringUtils;
+import LEPCommon.SystemInfo;
 
 NAMESPACE_BEGIN(lep)
 
@@ -45,6 +46,33 @@ namespace
         }
         if (const auto v = tomlkit::tryFind<std::string>(tbl, "arguments")) {
             p.arguments = utf82Wide(*v);
+        }
+        if (const auto v = tomlkit::tryFind<bool>(tbl, "redirect_save_dir")) {
+            p.redirectSaveDir = *v;
+        }
+        if (const auto v = tomlkit::tryFind<bool>(tbl, "auto_move_old_saves")) {
+            p.autoMoveOldSaves = *v;
+        }
+        if (const auto v = tomlkit::tryFind<std::string>(tbl, "save_dir")) {
+            p.saveDir = utf82Wide(*v);
+        }
+        if (const auto v = tomlkit::tryFind<bool>(tbl, "enable_fake_time")) {
+            p.enableFakeTime = *v;
+        }
+        if (const auto v = tomlkit::tryFind<std::string>(tbl, "fake_time")) {
+            p.fakeTime = utf82Wide(*v);
+        }
+        if (const auto v = tomlkit::tryFind<bool>(tbl, "disable_fullscreen")) {
+            p.disableFullscreen = *v;
+        }
+        if (const auto v = tomlkit::tryFind<bool>(tbl, "magpie_auto_scale")) {
+            p.magpieAutoScale = *v;
+        }
+        if (const auto v = tomlkit::tryFind<int64_t>(tbl, "proxy_mode")) {
+            p.proxyMode = clampMode((int)*v, 2);
+        }
+        if (const auto v = tomlkit::tryFind<std::string>(tbl, "proxy_address")) {
+            p.proxyAddress = utf82Wide(*v);
         }
         if (const auto v = tomlkit::tryFind<int64_t>(tbl, "ansi_code_page"); v && *v > 0) {
             p.ansiCodePage = (uint32_t)*v;
@@ -86,6 +114,25 @@ namespace
             tbl["show_in_main_menu"] = p.showInMainMenu;
         }
         tbl["arguments"] = wide2Utf8(p.arguments);
+        if (p.redirectSaveDir || p.autoMoveOldSaves || !p.saveDir.empty()) {
+            tbl["redirect_save_dir"] = p.redirectSaveDir;
+            tbl["auto_move_old_saves"] = p.autoMoveOldSaves;
+            tbl["save_dir"] = wide2Utf8(p.saveDir);
+        }
+        if (p.enableFakeTime || !p.fakeTime.empty()) {
+            tbl["enable_fake_time"] = p.enableFakeTime;
+            tbl["fake_time"] = wide2Utf8(p.fakeTime);
+        }
+        if (p.disableFullscreen) {
+            tbl["disable_fullscreen"] = true;
+        }
+        if (p.magpieAutoScale) {
+            tbl["magpie_auto_scale"] = true;
+        }
+        if (p.proxyMode != 0 || !p.proxyAddress.empty()) {
+            tbl["proxy_mode"] = (int64_t)clampMode(p.proxyMode, 2);
+            tbl["proxy_address"] = wide2Utf8(p.proxyAddress);
+        }
 
         if (p.ansiCodePage) {
             tbl["ansi_code_page"] = (int64_t)*p.ansiCodePage;
@@ -116,6 +163,9 @@ namespace
         }
         if (const auto v = tomlkit::tryFind<std::string>(doc, "language")) {
             cfg.language = utf82Wide(*v);
+        }
+        if (const auto v = tomlkit::tryFind<std::string>(doc, "magpie_path")) {
+            cfg.magpiePath = utf82Wide(*v);
         }
 
         if (const auto* pProfiles = doc.find("profiles"); pProfiles && (pProfiles->isArray() || pProfiles->isArrayOfTables())) {
@@ -157,6 +207,164 @@ namespace
         }
         return trimW(text);
     }
+}
+
+std::optional<SYSTEMTIME> parseFakeTimeString(const std::wstring_view text)
+{
+    const std::wstring s = trimW(text);
+    if (s.empty()) {
+        return std::nullopt;
+    }
+
+    size_t pos = 0;
+    auto parseUInt = [&](int minDigits, int maxDigits, int& out) -> bool {
+        int digits = 0;
+        int val = 0;
+        while (pos < s.size() && s[pos] >= L'0' && s[pos] <= L'9') {
+            if (digits >= maxDigits) {
+                return false;
+            }
+            val = val * 10 + (int)(s[pos] - L'0');
+            ++digits;
+            ++pos;
+        }
+        if (digits < minDigits) {
+            return false;
+        }
+        out = val;
+        return true;
+    };
+
+    int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+    if (!parseUInt(4, 4, year) || pos >= s.size()) {
+        return std::nullopt;
+    }
+    const wchar_t dateSep = s[pos++];
+    if (dateSep != L'-' && dateSep != L'/') {
+        return std::nullopt;
+    }
+    if (!parseUInt(1, 2, month) || pos >= s.size() || s[pos++] != dateSep) {
+        return std::nullopt;
+    }
+    if (!parseUInt(1, 2, day)) {
+        return std::nullopt;
+    }
+
+    if (pos < s.size()) {
+        const wchar_t dtSep = s[pos++];
+        if (dtSep != L' ' && dtSep != L'T' && dtSep != L't') {
+            return std::nullopt;
+        }
+        while (pos < s.size() && s[pos] == L' ') {
+            ++pos;
+        }
+        if (!parseUInt(1, 2, hour) || pos >= s.size() || s[pos++] != L':') {
+            return std::nullopt;
+        }
+        if (!parseUInt(1, 2, minute)) {
+            return std::nullopt;
+        }
+        if (pos < s.size()) {
+            if (s[pos++] != L':') {
+                return std::nullopt;
+            }
+            if (!parseUInt(1, 2, second)) {
+                return std::nullopt;
+            }
+        }
+        if (pos != s.size()) {
+            return std::nullopt;
+        }
+    }
+
+    if (year < 1601 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31 ||
+        hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+        return std::nullopt;
+    }
+
+    SYSTEMTIME st{};
+    st.wYear = (WORD)year;
+    st.wMonth = (WORD)month;
+    st.wDay = (WORD)day;
+    st.wHour = (WORD)hour;
+    st.wMinute = (WORD)minute;
+    st.wSecond = (WORD)second;
+
+    // Validate exact calendar date (e.g. reject Feb 30) and normalize DayOfWeek.
+    FILETIME ft{};
+    SYSTEMTIME roundTrip{};
+    if (!SystemTimeToFileTime(&st, &ft) || !FileTimeToSystemTime(&ft, &roundTrip)) {
+        return std::nullopt;
+    }
+    if (roundTrip.wYear != st.wYear || roundTrip.wMonth != st.wMonth || roundTrip.wDay != st.wDay) {
+        return std::nullopt;
+    }
+    return roundTrip;
+}
+
+std::optional<ParsedProxyAddress> parseProxyAddress(const std::wstring_view text)
+{
+    std::wstring s = trimW(text);
+    if (s.empty()) {
+        return std::nullopt;
+    }
+
+    int inferredMode = 0;
+    const std::wstring lower = toLowerW(s);
+    if (lower.starts_with(L"socks5h://")) {
+        inferredMode = 1;
+        s = s.substr(10);
+    }
+    else if (lower.starts_with(L"socks5://")) {
+        inferredMode = 1;
+        s = s.substr(9);
+    }
+    else if (lower.starts_with(L"socks://")) {
+        inferredMode = 1;
+        s = s.substr(8);
+    }
+    else if (lower.starts_with(L"http://")) {
+        inferredMode = 2;
+        s = s.substr(7);
+    }
+    else if (lower.starts_with(L"https://")) {
+        inferredMode = 2;
+        s = s.substr(8);
+    }
+
+    // Strip any trailing slash/path.
+    if (const size_t slashPos = s.find(L'/'); slashPos != std::wstring::npos) {
+        s = s.substr(0, slashPos);
+    }
+    s = trimW(s);
+
+    const size_t colonPos = s.rfind(L':');
+    if (colonPos == std::wstring::npos || colonPos == 0 || colonPos + 1 >= s.size()) {
+        return std::nullopt;
+    }
+
+    const std::wstring host = trimW(s.substr(0, colonPos));
+    const std::wstring portStr = trimW(s.substr(colonPos + 1));
+    if (host.empty() || host.size() >= 127 || portStr.empty() || portStr.size() > 5) {
+        return std::nullopt;
+    }
+
+    uint32_t port = 0;
+    for (const wchar_t c : portStr) {
+        if (c < L'0' || c > L'9') {
+            return std::nullopt;
+        }
+        port = port * 10u + (uint32_t)(c - L'0');
+    }
+    if (port == 0 || port > 65535u) {
+        return std::nullopt;
+    }
+
+    return ParsedProxyAddress{
+        .inferredMode = inferredMode,
+        .host = host,
+        .port = port,
+    };
 }
 
 Profile createDefaultProfile(const std::wstring_view name)
@@ -257,6 +465,12 @@ std::expected<void, std::wstring> saveGlobalConfig(const fs::path& configPath, c
 
     doc["version"] = wide2Utf8(LEP_APP_VERSION_WSTR);
     doc["language"] = wide2Utf8(config.language.empty() ? L"auto" : config.language);
+    if (trimW(config.magpiePath).empty()) {
+        doc.erase("magpie_path");
+    }
+    else {
+        doc["magpie_path"] = wide2Utf8(trimW(config.magpiePath));
+    }
 
     auto profilesArr = tomlkit::Item::arrayOfTables();
     for (const auto& prof : config.profiles) {
@@ -526,6 +740,18 @@ std::expected<bool, std::wstring> deleteAppProfile(
     }
 
     return removedAny;
+}
+
+fs::path resolveRegCaptureFilePath(const fs::path& appDir, const fs::path& targetPath)
+{
+    const std::wstring norm = normalizePathForMatch(targetPath);
+    uint64_t hash = 14695981039346656037ULL;
+    for (const wchar_t c : norm) {
+        hash ^= (uint64_t)(uint16_t)c;
+        hash *= 1099511628211ULL;
+    }
+    const fs::path baseDir = resolveGlobalConfigPath(appDir).parent_path() / L"reg_captures";
+    return baseDir / std::format(L"{:016x}.txt", hash);
 }
 
 NAMESPACE_END(lep)

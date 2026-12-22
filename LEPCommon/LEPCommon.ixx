@@ -10,4 +10,5 @@ export import LEPCommon.SystemInfo;
 export import LEPCommon.Config;
 export import LEPCommon.I18n;
 export import LEPCommon.Shortcut;
+export import LEPCommon.MagpieBridge;
 export import LEPCommon.Launcher;

@@ -101,6 +101,7 @@ namespace
         RunWithGlobalProfile,
         RunWithAppProfile,
         ManageAppProfile,
+        ManageInstalledApp,
         ShortcutUi,
         OpenGlobalManager,
     };
@@ -236,6 +237,12 @@ namespace
             case SubAction::ManageAppProfile:
                 if (!target.empty()) {
                     launchLepExe(m_appDir, std::format(L"manage {}", quoteCommandLineArg(target.wstring())), true);
+                }
+                break;
+
+            case SubAction::ManageInstalledApp:
+                if (!target.empty()) {
+                    launchLepExe(m_appDir, std::format(L"installed-app {}", quoteCommandLineArg(target.wstring())), false);
                 }
                 break;
 
@@ -612,7 +619,13 @@ namespace
 
             pushItemFunc(SubItemSpec{ .action = SubAction::Separator });
 
-            // 3. 快捷方式与全局管理
+            // 3. 快捷方式、已安装列表/注册表工具与全局管理
+            if (equalsIgnoreCaseW(m_selectedPath.extension().wstring(), L".exe")) {
+                pushItemFunc(SubItemSpec{
+                    .action = SubAction::ManageInstalledApp,
+                    .title = i18n.tr("context_menu", "manage_installed_app", L"清理已安装列表 / 备份注册表..."),
+                });
+            }
             pushItemFunc(SubItemSpec{
                 .action = SubAction::ShortcutUi,
                 .title = i18n.tr("context_menu", "create_shortcut", L"为此程序创建快捷方式..."),

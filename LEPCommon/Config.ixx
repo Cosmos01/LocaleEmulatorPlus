@@ -23,6 +23,15 @@ struct Profile
     bool runWithSuspend = false;
     bool showInMainMenu = true;
     std::wstring arguments;
+    bool redirectSaveDir = false;
+    bool autoMoveOldSaves = false; // false = 默认自动复制旧存档, true = 自动移动旧存档并清理空目录
+    std::wstring saveDir;
+    bool enableFakeTime = false;
+    std::wstring fakeTime; // 格式: YYYY-MM-DD HH:MM:SS（或 YYYY-MM-DD）
+    bool disableFullscreen = false; // 禁用全屏模式（阻止修改分辨率）
+    bool magpieAutoScale = false;   // 启动后联动 Magpie 自动放大窗口
+    int proxyMode = 0;              // 0=关闭, 1=SOCKS5, 2=HTTP
+    std::wstring proxyAddress;      // 格式: host:port（如 127.0.0.1:7890）
 
     // 可选高级覆盖字段（为 0 或空时按 locale/timezone 自动推导）
     std::optional<uint32_t> ansiCodePage;
@@ -43,6 +52,7 @@ struct GlobalConfig
 {
     std::wstring version = LEP_APP_VERSION_WSTR;
     std::wstring language = L"auto"; // auto | zh-CN | en-US | ja-JP
+    std::wstring magpiePath;         // 可选自定义 Magpie.exe 路径（为空时自动检测 <LEP目录>\Magpie\Magpie.exe）
     std::vector<Profile> profiles;
     std::vector<AppProfileEntry> appProfiles;
 };
@@ -68,12 +78,28 @@ struct ResolvedAppProfiles
     fs::path configFilePath;
 };
 
+// 解析伪造时间字符串（支持 YYYY-MM-DD HH:MM:SS / YYYY-MM-DD HH:MM / YYYY-MM-DD）
+std::optional<SYSTEMTIME> parseFakeTimeString(std::wstring_view text);
+
+struct ParsedProxyAddress
+{
+    int inferredMode = 0; // 0 = 未指定前缀, 1 = socks5://, 2 = http://
+    std::wstring host;
+    uint32_t port = 0;
+};
+
+// 解析代理地址（支持 127.0.0.1:7890、socks5://127.0.0.1:1080、http://127.0.0.1:7890）
+std::optional<ParsedProxyAddress> parseProxyAddress(std::wstring_view text);
+
 // 生成默认的日本语 / 繁体中文预置全局配置
 GlobalConfig createDefaultGlobalConfig();
 Profile createDefaultProfile(std::wstring_view name = L"日本语");
 
 // 目标程序同目录专属配置文件路径（<target>.lep.toml）
 fs::path alongsideAppConfigPath(const fs::path& targetPath);
+
+// 目标程序运行时注册表写入捕获文件路径（位于 LEP 配置目录下 reg_captures/，不污染游戏目录）
+fs::path resolveRegCaptureFilePath(const fs::path& appDir, const fs::path& targetPath);
 
 // 全局配置读写（若文件不存在则自动创建默认配置）
 std::expected<GlobalConfig, std::wstring> loadOrCreateGlobalConfig(const fs::path& configPath);

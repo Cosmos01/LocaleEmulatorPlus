@@ -8,6 +8,7 @@ import LEPCommon;
 import LEP.Cli;
 import LEP.Gui.Win32Ui;
 import LEP.Gui.AppProfileDialog;
+import LEP.Gui.InstalledAppDialog;
 import LEP.Gui.MainWindow;
 
 namespace
@@ -56,6 +57,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 
         lep::gui::showAppProfileDialog(
             nullptr, appDir, cfgPath, cfg, i18n, locales, timezones, dispatch.guiTargetPath);
+        return 0;
+    }
+
+    if (dispatch.guiMode == lep::GuiStartMode::InstalledApp) {
+        INITCOMMONCONTROLSEX icc{ .dwSize = sizeof(icc), .dwICC = ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES };
+        InitCommonControlsEx(&icc);
+
+        const lep::fs::path cfgPath = lep::resolveGlobalConfigPath(appDir);
+        auto cfgExp = lep::loadOrCreateGlobalConfig(cfgPath);
+        const lep::GlobalConfig cfg = cfgExp ? std::move(*cfgExp) : lep::createDefaultGlobalConfig();
+
+        lep::I18n i18n;
+        i18n.load(appDir, cfg.language);
+
+        lep::gui::showInstalledAppDialog(nullptr, appDir, i18n, dispatch.guiTargetPath);
         return 0;
     }
 

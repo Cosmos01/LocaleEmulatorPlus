@@ -31,6 +31,13 @@ namespace
         kIdDstOverrideEdit,
         kIdAdminCheck,
         kIdSuspendCheck,
+        kIdDisableFullscreenCheck,
+        kIdMagpieCheck,
+        kIdDisableSaveRedirectCheck,
+        kIdFakeTimeCheck,
+        kIdFakeTimeEdit,
+        kIdProxyModeCombo,
+        kIdProxyAddrEdit,
         kIdStorageLocalRadio,
         kIdStorageGlobalRadio,
         kIdSaveBtn,
@@ -73,6 +80,13 @@ namespace
         HWND dstEdit = nullptr;
         HWND adminCheck = nullptr;
         HWND suspendCheck = nullptr;
+        HWND disableFullscreenCheck = nullptr;
+        HWND magpieCheck = nullptr;
+        HWND disableSaveRedirectCheck = nullptr;
+        HWND fakeTimeCheck = nullptr;
+        HWND fakeTimeEdit = nullptr;
+        HWND proxyModeCombo = nullptr;
+        HWND proxyAddrEdit = nullptr;
         HWND localRadio = nullptr;
         HWND globalRadio = nullptr;
         HWND saveBtn = nullptr;
@@ -160,6 +174,20 @@ namespace
         p.daylightNameOverride = trimW(getControlText(ctx.dstEdit));
         p.runAsAdmin = SendMessageW(ctx.adminCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
         p.runWithSuspend = SendMessageW(ctx.suspendCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.disableFullscreen = SendMessageW(ctx.disableFullscreenCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.magpieAutoScale = SendMessageW(ctx.magpieCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        const bool disableSaveRedirect = SendMessageW(ctx.disableSaveRedirectCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.redirectSaveDir = !disableSaveRedirect;
+        if (p.redirectSaveDir && trimW(p.saveDir).empty() && ctx.pGlobalConfig && !ctx.pGlobalConfig->profiles.empty()) {
+            const std::wstring& globalSaveDir = ctx.pGlobalConfig->profiles.front().saveDir;
+            if (!trimW(globalSaveDir).empty()) {
+                p.saveDir = globalSaveDir;
+            }
+        }
+        p.enableFakeTime = SendMessageW(ctx.fakeTimeCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        p.fakeTime = trimW(getControlText(ctx.fakeTimeEdit));
+        p.proxyMode = (int)std::clamp<LRESULT>(SendMessageW(ctx.proxyModeCombo, CB_GETCURSEL, 0, 0), 0, 2);
+        p.proxyAddress = trimW(getControlText(ctx.proxyAddrEdit));
     }
 
     void loadSelectedToForm(AppDialogContext& ctx)
@@ -191,6 +219,16 @@ namespace
         setControlText(ctx.dstEdit, p.daylightNameOverride);
         SendMessageW(ctx.adminCheck, BM_SETCHECK, p.runAsAdmin ? BST_CHECKED : BST_UNCHECKED, 0);
         SendMessageW(ctx.suspendCheck, BM_SETCHECK, p.runWithSuspend ? BST_CHECKED : BST_UNCHECKED, 0);
+        SendMessageW(ctx.disableFullscreenCheck, BM_SETCHECK, p.disableFullscreen ? BST_CHECKED : BST_UNCHECKED, 0);
+        SendMessageW(ctx.magpieCheck, BM_SETCHECK, p.magpieAutoScale ? BST_CHECKED : BST_UNCHECKED, 0);
+        SendMessageW(ctx.disableSaveRedirectCheck, BM_SETCHECK, p.redirectSaveDir ? BST_UNCHECKED : BST_CHECKED, 0);
+        SendMessageW(ctx.fakeTimeCheck, BM_SETCHECK, p.enableFakeTime ? BST_CHECKED : BST_UNCHECKED, 0);
+        setControlText(ctx.fakeTimeEdit, p.fakeTime);
+        EnableWindow(ctx.fakeTimeEdit, p.enableFakeTime ? TRUE : FALSE);
+        const int proxyMode = std::clamp(p.proxyMode, 0, 2);
+        SendMessageW(ctx.proxyModeCombo, CB_SETCURSEL, proxyMode, 0);
+        setControlText(ctx.proxyAddrEdit, p.proxyAddress);
+        EnableWindow(ctx.proxyAddrEdit, proxyMode != 0 ? TRUE : FALSE);
         ctx.suppressingFormEvents = false;
     }
 
@@ -259,6 +297,14 @@ namespace
                     MessageBoxW(hwnd, i18n.tr("profiles", "name_duplicate").c_str(), i18n.tr("app", "error").c_str(), MB_OK | MB_ICONWARNING);
                     return false;
                 }
+            }
+            if (ctx.profiles[i].enableFakeTime && !parseFakeTimeString(ctx.profiles[i].fakeTime)) {
+                MessageBoxW(hwnd, i18n.tr("profiles", "fake_time_invalid").c_str(), i18n.tr("app", "error").c_str(), MB_OK | MB_ICONWARNING);
+                return false;
+            }
+            if (ctx.profiles[i].proxyMode != 0 && !parseProxyAddress(ctx.profiles[i].proxyAddress)) {
+                MessageBoxW(hwnd, i18n.tr("profiles", "proxy_invalid").c_str(), i18n.tr("app", "error").c_str(), MB_OK | MB_ICONWARNING);
+                return false;
             }
         }
         return !ctx.profiles.empty();
@@ -388,9 +434,9 @@ namespace
 
             // 左侧：该程序的多个专属配置列表（底部与右侧保存位置框齐平）
             createLabel(hwnd, pCtx->boldFont, i18n.tr("profiles", "app_profiles_list", L"此程序的专属配置列表"), margin, margin, leftW, s(20));
-            pCtx->profList = createListBox(hwnd, pCtx->font, margin, margin + s(24), leftW, s(272), kIdAppProfList);
+            pCtx->profList = createListBox(hwnd, pCtx->font, margin, margin + s(24), leftW, s(390), kIdAppProfList);
 
-            const int listBtnY1 = margin + s(302);
+            const int listBtnY1 = margin + s(420);
             createButton(hwnd, pCtx->font, i18n.tr("profiles", "add"), margin, listBtnY1, s(61), s(26), kIdAppProfAddBtn);
             createButton(hwnd, pCtx->font, i18n.tr("profiles", "duplicate"), margin + s(67), listBtnY1, s(61), s(26), kIdAppProfDupBtn);
             pCtx->delItemBtn = createButton(hwnd, pCtx->font, i18n.tr("profiles", "delete"), margin + s(134), listBtnY1, s(61), s(26), kIdAppProfDelBtn);
@@ -403,43 +449,43 @@ namespace
             int y = margin;
             createLabel(hwnd, pCtx->font, i18n.tr("launch", "target_path"), rightX, y + s(3), labelW, s(20));
             createEdit(hwnd, pCtx->font, pCtx->targetPath.wstring(), fieldX, y, fieldW, s(24), 0, ES_READONLY);
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "name"), rightX, y + s(3), labelW, s(20));
             pCtx->nameEdit = createEdit(hwnd, pCtx->font, L"", fieldX, y, fieldW, s(24), kIdNameEdit);
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "locale"), rightX, y + s(4), labelW, s(20));
             pCtx->localeCombo = createComboBox(hwnd, pCtx->font, fieldX, y, fieldW, s(240), kIdLocaleCombo);
             for (const auto& loc : *pCtx->pLocales) {
                 SendMessageW(pCtx->localeCombo, CB_ADDSTRING, 0, (LPARAM)loc.displayName.c_str());
             }
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "timezone"), rightX, y + s(4), labelW, s(20));
             pCtx->tzCombo = createComboBox(hwnd, pCtx->font, fieldX, y, fieldW, s(240), kIdTimezoneCombo);
             for (const auto& tz : *pCtx->pTimezones) {
                 SendMessageW(pCtx->tzCombo, CB_ADDSTRING, 0, (LPARAM)tz.displayName.c_str());
             }
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "reg_mode"), rightX, y + s(4), labelW, s(20));
             pCtx->regCombo = createComboBox(hwnd, pCtx->font, fieldX, y, fieldW, s(120), kIdRegModeCombo);
             SendMessageW(pCtx->regCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "reg_mode_0").c_str());
             SendMessageW(pCtx->regCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "reg_mode_1").c_str());
             SendMessageW(pCtx->regCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "reg_mode_2").c_str());
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "ui_mode"), rightX, y + s(4), labelW, s(20));
             pCtx->uiCombo = createComboBox(hwnd, pCtx->font, fieldX, y, fieldW, s(120), kIdUiModeCombo);
             SendMessageW(pCtx->uiCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "ui_mode_0").c_str());
             SendMessageW(pCtx->uiCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "ui_mode_1").c_str());
             SendMessageW(pCtx->uiCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "ui_mode_2").c_str());
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "arguments"), rightX, y + s(3), labelW, s(20));
             pCtx->argsEdit = createEdit(hwnd, pCtx->font, L"", fieldX, y, fieldW, s(24), kIdArgsEdit);
-            y += s(32);
+            y += s(30);
 
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "tz_std_override"), rightX, y + s(3), labelW, s(20));
             const int dstLabelW = s(96);
@@ -452,11 +498,34 @@ namespace
             pCtx->stdEdit = createEdit(hwnd, pCtx->font, L"", fieldX, y, stdEditW, s(24), kIdStdOverrideEdit);
             createLabel(hwnd, pCtx->font, i18n.tr("profiles", "tz_dst_override"), dstLabelX, y + s(3), dstLabelW, s(20));
             pCtx->dstEdit = createEdit(hwnd, pCtx->font, L"", dstEditX, y, dstEditW, s(24), kIdDstOverrideEdit);
-            y += s(32);
+            y += s(30);
 
             pCtx->adminCheck = createCheckbox(hwnd, pCtx->font, i18n.tr("profiles", "run_as_admin"), fieldX, y, s(180), s(22), kIdAdminCheck);
             pCtx->suspendCheck = createCheckbox(hwnd, pCtx->font, i18n.tr("profiles", "run_with_suspend"), fieldX + s(186), y, s(210), s(22), kIdSuspendCheck);
+            y += s(25);
+            pCtx->disableFullscreenCheck = createCheckbox(hwnd, pCtx->font,
+                i18n.tr("profiles", "disable_fullscreen"), fieldX, y, fieldW, s(22), kIdDisableFullscreenCheck);
+            y += s(25);
+            pCtx->magpieCheck = createCheckbox(hwnd, pCtx->font,
+                i18n.tr("profiles", "magpie_auto_scale"), fieldX, y, fieldW, s(22), kIdMagpieCheck);
+            y += s(25);
+            pCtx->disableSaveRedirectCheck = createCheckbox(hwnd, pCtx->font,
+                i18n.tr("profiles", "disable_save_redirect"), fieldX, y, fieldW, s(22), kIdDisableSaveRedirectCheck);
+            y += s(25);
+            pCtx->fakeTimeCheck = createCheckbox(hwnd, pCtx->font,
+                i18n.tr("profiles", "fake_time"), rightX, y + s(1), labelW, s(22), kIdFakeTimeCheck);
+            pCtx->fakeTimeEdit = createEdit(hwnd, pCtx->font, L"", fieldX, y, fieldW, s(24), kIdFakeTimeEdit);
             y += s(30);
+
+            createLabel(hwnd, pCtx->font, i18n.tr("profiles", "proxy_label"), rightX, y + s(4), labelW, s(20));
+            const int proxyComboW = s(92);
+            const int proxyGap = s(6);
+            pCtx->proxyModeCombo = createComboBox(hwnd, pCtx->font, fieldX, y, proxyComboW, s(120), kIdProxyModeCombo);
+            SendMessageW(pCtx->proxyModeCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "proxy_mode_0").c_str());
+            SendMessageW(pCtx->proxyModeCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "proxy_mode_1").c_str());
+            SendMessageW(pCtx->proxyModeCombo, CB_ADDSTRING, 0, (LPARAM)i18n.tr("profiles", "proxy_mode_2").c_str());
+            pCtx->proxyAddrEdit = createEdit(hwnd, pCtx->font, L"", fieldX + proxyComboW + proxyGap, y, fieldW - proxyComboW - proxyGap, s(24), kIdProxyAddrEdit);
+            y += s(32);
 
             const bool needsAdmin = (pCtx->targetDirStatus == DirectoryWriteStatus::NeedsAdmin);
             const bool isWritable = (pCtx->targetDirStatus == DirectoryWriteStatus::Writable);
@@ -576,6 +645,26 @@ namespace
                         refreshProfileListBox(*pCtx);
                         loadSelectedToForm(*pCtx);
                     }
+                }
+                return 0;
+            }
+            if (id == kIdFakeTimeCheck && code == BN_CLICKED) {
+                const bool enabled = SendMessageW(pCtx->fakeTimeCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                EnableWindow(pCtx->fakeTimeEdit, enabled ? TRUE : FALSE);
+                if (enabled && trimW(getControlText(pCtx->fakeTimeEdit)).empty()) {
+                    SYSTEMTIME now{};
+                    GetLocalTime(&now);
+                    setControlText(pCtx->fakeTimeEdit, std::format(L"{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}",
+                        now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond));
+                }
+                return 0;
+            }
+            if (id == kIdProxyModeCombo && code == CBN_SELCHANGE) {
+                const LRESULT mode = SendMessageW(pCtx->proxyModeCombo, CB_GETCURSEL, 0, 0);
+                const bool enabled = mode > 0;
+                EnableWindow(pCtx->proxyAddrEdit, enabled ? TRUE : FALSE);
+                if (enabled && trimW(getControlText(pCtx->proxyAddrEdit)).empty()) {
+                    setControlText(pCtx->proxyAddrEdit, L"127.0.0.1:7890");
                 }
                 return 0;
             }
@@ -709,10 +798,10 @@ AppProfileDialogResult showAppProfileDialog(
     const UINT dpi = getWindowDpi(owner);
     const DWORD exStyle = owner ? WS_EX_DLGMODALFRAME : 0;
     const DWORD style = (owner ? WS_POPUP : WS_OVERLAPPED) | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
-    RECT rc{ 0, 0, scaleDpi(755, dpi), scaleDpi(458, dpi) };
+    RECT rc{ 0, 0, scaleDpi(755, dpi), scaleDpi(572, dpi) };
     AdjustWindowRectEx(&rc, style, FALSE, exStyle);
     const int width = std::max<int>(rc.right - rc.left, scaleDpi(775, dpi));
-    const int height = std::max<int>(rc.bottom - rc.top, scaleDpi(504, dpi));
+    const int height = std::max<int>(rc.bottom - rc.top, scaleDpi(618, dpi));
     const std::wstring title = std::format(L"{} - {}",
         i18n.tr("profiles", "app_editor_title"), finalTarget.filename().wstring());
 

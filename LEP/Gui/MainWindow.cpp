@@ -311,7 +311,7 @@ int MainWindow::run()
 
     const UINT screenDpi = getWindowDpi(nullptr);
     const int winW = scaleDpi(760, screenDpi);
-    const int winH = scaleDpi(585, screenDpi);
+    const int winH = scaleDpi(665, screenDpi);
     const std::wstring title = std::format(L"{} v{}", m_i18n.tr("app", "title"), LEP_APP_VERSION_WSTR);
 
     m_hwnd = CreateWindowExW(

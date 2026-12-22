@@ -48,6 +48,31 @@ namespace
         outStr.assign(pChars, chars);
         return true;
     }
+
+    bool validatePacketEnvBlock(
+        const lep::LaunchHelperPacket* pPacket,
+        std::vector<wchar_t>& outEnvBlock)
+    {
+        outEnvBlock.clear();
+        if (pPacket->envOffset == 0) {
+            return pPacket->envBytes == 0;
+        }
+        if (pPacket->envBytes < 2 * sizeof(wchar_t) ||
+            (pPacket->envBytes & (sizeof(wchar_t) - 1)) != 0 ||
+            pPacket->envOffset < sizeof(lep::LaunchHelperPacket) ||
+            pPacket->envOffset > pPacket->totalSize ||
+            pPacket->envBytes > pPacket->totalSize - pPacket->envOffset)
+        {
+            return false;
+        }
+        const size_t wcharCount = pPacket->envBytes / sizeof(wchar_t);
+        const auto* pEnv = (const wchar_t*)((const uint8_t*)pPacket + pPacket->envOffset);
+        if (pEnv[wcharCount - 1] != L'\0' || pEnv[wcharCount - 2] != L'\0') {
+            return false;
+        }
+        outEnvBlock.assign(pEnv, pEnv + wcharCount);
+        return true;
+    }
 }
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR pCmdLine, int)
@@ -101,9 +126,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR pCmdLine, int)
     std::wstring appPath;
     std::wstring cmdLine;
     std::wstring workDir;
+    std::vector<wchar_t> envBlock;
     if (!validatePacketString(pPacket, pPacket->appOffset, pPacket->appChars, appPath) ||
         !validatePacketString(pPacket, pPacket->cmdOffset, pPacket->cmdChars, cmdLine) ||
-        !validatePacketString(pPacket, pPacket->dirOffset, pPacket->dirChars, workDir))
+        !validatePacketString(pPacket, pPacket->dirOffset, pPacket->dirChars, workDir) ||
+        !validatePacketEnvBlock(pPacket, envBlock))
     {
         return finishFunc((int32_t)0xC000000DL, ERROR_INVALID_PARAMETER, 0);
     }
@@ -129,17 +156,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR pCmdLine, int)
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
 
+    const DWORD creationFlags = envBlock.empty()
+        ? pPacket->creationFlags
+        : (pPacket->creationFlags | CREATE_UNICODE_ENVIRONMENT);
+
     const LEP::NTSTATUS status = pCreate(
         &env,
         appPath.empty() ? nullptr : appPath.c_str(),
         cmdLine.empty() ? nullptr : cmdLine.data(),
         workDir.empty() ? nullptr : workDir.c_str(),
-        pPacket->creationFlags,
+        creationFlags,
         &si,
         &pi,
         nullptr,
         nullptr,
-        nullptr,
+        envBlock.empty() ? nullptr : envBlock.data(),
         nullptr);
 
     FreeLibrary(hLoader);

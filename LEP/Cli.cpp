@@ -8,6 +8,7 @@ module LEP.Cli;
 
 import LEPCommon;
 import LEP.ContextMenuInstaller;
+import LEP.InstalledAppManager;
 
 NAMESPACE_BEGIN(lep)
 
@@ -72,9 +73,17 @@ namespace
             L"      --ui <0|1|2>          界面语言模拟模式\n"
             L"      --admin               以管理员权限运行\n"
             L"      --suspend             以 CREATE_SUSPENDED 挂起创建\n"
+            L"      --save-dir <路径>     启用存档目录重定向并指定路径模板\n"
+            L"      --auto-move-saves     自动移动旧存档（默认自动复制）\n"
+            L"      --fake-time <时间>    启用伪造时间（格式: \"YYYY-MM-DD HH:MM:SS\"）\n"
+            L"      --disable-fullscreen  禁用全屏模式（阻止修改桌面分辨率）\n"
+            L"      --magpie              启动后联动 Magpie 自动放大窗口\n"
+            L"      --proxy <地址>        强制走本地代理（如 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890）\n"
             L"      --wait                等待目标进程退出并返回其退出码\n\n"
             L"  LEP.exe manage <目标程序>\n"
             L"      打开该程序的专属配置编辑窗口。\n\n"
+            L"  LEP.exe installed-app <目标程序>\n"
+            L"      管理该程序的 Windows「已安装应用」列表项，并生成注册表备份/绿化/清理脚本。\n\n"
             L"  LEP.exe shortcut <目标程序> [--profile <名称> | --app-profile <名称>] [--out <lnk路径>] [-- 透传参数...]\n"
             L"      直接创建桌面或指定路径的快捷方式。\n\n"
             L"  LEP.exe install [--all-users] [--win11]\n"
@@ -99,6 +108,12 @@ namespace
         std::optional<int> overrideUi;
         std::optional<bool> overrideAdmin;
         std::optional<bool> overrideSuspend;
+        std::optional<std::wstring> overrideSaveDir;
+        std::optional<bool> overrideAutoMoveSaves;
+        std::optional<std::wstring> overrideFakeTime;
+        std::optional<bool> overrideDisableFullscreen;
+        std::optional<bool> overrideMagpie;
+        std::optional<std::wstring> overrideProxy;
         bool waitForExit = false;
         std::wstring extraArgs;
 
@@ -136,6 +151,24 @@ namespace
             }
             else if (arg == L"--suspend") {
                 overrideSuspend = true;
+            }
+            else if (arg == L"--save-dir" && i + 1 < args.size()) {
+                overrideSaveDir = args[++i];
+            }
+            else if (arg == L"--auto-move-saves") {
+                overrideAutoMoveSaves = true;
+            }
+            else if (arg == L"--fake-time" && i + 1 < args.size()) {
+                overrideFakeTime = args[++i];
+            }
+            else if (arg == L"--disable-fullscreen") {
+                overrideDisableFullscreen = true;
+            }
+            else if (arg == L"--magpie") {
+                overrideMagpie = true;
+            }
+            else if (arg == L"--proxy" && i + 1 < args.size()) {
+                overrideProxy = args[++i];
             }
             else if (arg == L"--wait") {
                 waitForExit = true;
@@ -188,12 +221,34 @@ namespace
         if (overrideUi) activeProfile.uiLanguageMode = *overrideUi;
         if (overrideAdmin) activeProfile.runAsAdmin = *overrideAdmin;
         if (overrideSuspend) activeProfile.runWithSuspend = *overrideSuspend;
+        if (overrideSaveDir) {
+            activeProfile.redirectSaveDir = true;
+            activeProfile.saveDir = *overrideSaveDir;
+        }
+        if (overrideAutoMoveSaves) activeProfile.autoMoveOldSaves = *overrideAutoMoveSaves;
+        if (overrideFakeTime) {
+            activeProfile.enableFakeTime = true;
+            activeProfile.fakeTime = *overrideFakeTime;
+        }
+        if (overrideDisableFullscreen) activeProfile.disableFullscreen = *overrideDisableFullscreen;
+        if (overrideMagpie) activeProfile.magpieAutoScale = *overrideMagpie;
+        if (overrideProxy) {
+            if (const auto parsed = parseProxyAddress(*overrideProxy)) {
+                activeProfile.proxyMode = (parsed->inferredMode != 0) ? parsed->inferredMode : 1;
+                activeProfile.proxyAddress = std::format(L"{}:{}", parsed->host, parsed->port);
+            }
+            else {
+                activeProfile.proxyMode = 1;
+                activeProfile.proxyAddress = *overrideProxy;
+            }
+        }
 
         const auto launchRes = launchTarget(LaunchRequest{
             .appDir = appDir,
             .targetPath = targetPath,
             .profile = activeProfile,
             .extraArguments = extraArgs,
+            .magpiePath = cfg.magpiePath,
             .waitForExit = waitForExit,
             .confirmSuspended = !waitForExit,
         });
@@ -301,6 +356,76 @@ CliDispatchResult dispatchCommandLine(const std::vector<std::wstring>& args, con
         return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = res ? 0 : 1 };
     }
 
+    if (cmd == L"--delete-uninstall-key" && args.size() >= 4) {
+        const auto res = executeElevatedDeleteUninstallKey(args[2], args[3]);
+        return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = res ? 0 : 1 };
+    }
+
+    if (cmd == L"--scan-installed-app" && args.size() >= 3) {
+        const fs::path target(args[2]);
+        const auto apps = scanInstalledApps(target);
+        const InstalledAppEntry* top = (!apps.empty() && apps.front().matchScore > 0) ? &apps.front() : nullptr;
+        const auto related = scanRelatedRegistryKeys(appDir, target, top);
+        std::wstring out;
+        for (const auto& a : apps) {
+            if (a.matchScore > 0) {
+                out += std::format(L"UNINSTALL|{}|{}|{}|{}\n", a.matchScore, a.matchReason, a.displayName, a.fullRegPath);
+            }
+        }
+        for (const auto& r : related) {
+            out += std::format(L"RELATED|{}|{}|{}|{}\n", r.matchScore, r.matchReason, r.fullRegPath, r.valuePreview);
+        }
+        writeConsoleOrMessageBox(L"Locale Emulator Plus", out, false);
+        return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = 0 };
+    }
+
+    if (cmd == L"--export-reg-scripts" && args.size() >= 4) {
+        const fs::path target(args[2]);
+        const fs::path outDir(args[3]);
+        const auto apps = scanInstalledApps(target);
+        const InstalledAppEntry* top = (!apps.empty() && apps.front().matchScore > 0) ? &apps.front() : nullptr;
+        const auto allRelated = scanRelatedRegistryKeys(appDir, target, top);
+        std::vector<RelatedRegKeyEntry> checkedRelated;
+        for (const auto& r : allRelated) {
+            if (r.defaultChecked) {
+                checkedRelated.push_back(r);
+            }
+        }
+        const auto gen = generateRegScripts(target, outDir, top, checkedRelated);
+        if (!gen) {
+            writeConsoleOrMessageBox(L"Locale Emulator Plus", gen.error(), true);
+            return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = 1 };
+        }
+        writeConsoleOrMessageBox(L"Locale Emulator Plus",
+            std::format(L"EXPORT_OK|{}|{}|{}|{}\n", gen->outputDir.wstring(), gen->backupKeyCount, gen->portableKeyCount, gen->cleanupKeyCount),
+            false);
+        return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = 0 };
+    }
+
+    if (cmd == L"--remove-matched-uninstall" && args.size() >= 3) {
+        const fs::path target(args[2]);
+        const auto apps = scanInstalledApps(target);
+        if (apps.empty() || apps.front().matchScore <= 0) {
+            writeConsoleOrMessageBox(L"Locale Emulator Plus", L"NO_MATCH", true);
+            return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = 2 };
+        }
+        const auto res = removeInstalledAppEntry(apps.front(), nullptr);
+        if (!res) {
+            writeConsoleOrMessageBox(L"Locale Emulator Plus", res.error(), true);
+            return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = 1 };
+        }
+        writeConsoleOrMessageBox(L"Locale Emulator Plus", L"REMOVED|" + apps.front().fullRegPath, false);
+        return CliDispatchResult{ .guiMode = GuiStartMode::None, .exitCode = 0 };
+    }
+
+    if (cmd == L"--magpie-watch" && args.size() >= 4) {
+        const uint32_t targetPid = (uint32_t)wcstoul(args[2].c_str(), nullptr, 10);
+        return CliDispatchResult{
+            .guiMode = GuiStartMode::None,
+            .exitCode = runMagpieWatcher(targetPid, fs::path(args[3])),
+        };
+    }
+
     if (cmd == L"run") {
         return CliDispatchResult{
             .guiMode = GuiStartMode::None,
@@ -314,6 +439,16 @@ CliDispatchResult dispatchCommandLine(const std::vector<std::wstring>& args, con
         }
         return CliDispatchResult{
             .guiMode = GuiStartMode::ManageApp,
+            .guiTargetPath = fs::path(args[2]),
+        };
+    }
+
+    if (cmd == L"installed-app") {
+        if (args.size() < 3) {
+            return CliDispatchResult{ .guiMode = GuiStartMode::MainWindow };
+        }
+        return CliDispatchResult{
+            .guiMode = GuiStartMode::InstalledApp,
             .guiTargetPath = fs::path(args[2]),
         };
     }

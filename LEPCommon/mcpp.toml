@@ -20,6 +20,8 @@ sources = [
   "I18n.cpp",
   "Shortcut.ixx",
   "Shortcut.cpp",
+  "MagpieBridge.ixx",
+  "MagpieBridge.cpp",
   "Launcher.ixx",
   "Launcher.cpp",
 ]

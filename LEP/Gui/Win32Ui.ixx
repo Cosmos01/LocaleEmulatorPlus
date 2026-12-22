@@ -48,6 +48,7 @@ HWND createListBox(HWND parent, HFONT font, int x, int y, int w, int h, int id);
 // 系统文件选择与轻量文本输入弹窗
 std::optional<fs::path> browseOpenTargetFile(HWND owner, const fs::path& initialDir = {});
 std::optional<fs::path> browseSaveShortcutFile(HWND owner, const fs::path& suggestedPath);
+std::optional<fs::path> browseSelectFolder(HWND owner, const fs::path& initialDir = {});
 std::optional<std::wstring> promptTextInput(HWND owner, std::wstring_view title, std::wstring_view label, std::wstring_view initialValue = L"");
 
 // 居中于父窗口或工作区

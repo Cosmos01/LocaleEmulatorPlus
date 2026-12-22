@@ -22,3 +22,4 @@ obj/
 .vs/
 __pycache__/
 *.pyc
+packaging/Magpie/
