@@ -8,7 +8,32 @@ LocaleEmulatorPlus (LEP) is a per-application locale, code-page, font, UI-langua
 
 Starting with 3.0.0, all legacy .NET Framework components have been replaced with a **pure native C++23** core (`/MT` statically linked, zero runtime dependencies), shipped in three editions: **Microsoft Store (Fluent / WinUI 3)**, **Fluent Portable (WinUI 3)**, and **Native Win32 Portable**. The native injection core lives in [LocaleEmulatorPlus-Core](https://github.com/julixian/LocaleEmulatorPlus-Core).
 
-Derived from the original [Locale Emulator](https://github.com/xupefei/Locale-Emulator) and [Locale Emulator Core](https://github.com/xupefei/Locale-Emulator-Core).
+Derived from the original [Locale Emulator](https://github.com/xupefei/Locale-Emulator) and [Locale Emulator Core](https://github.com/xupefei/Locale-Emulator-Core). The matching core fork lives at [Cosmos01/LocaleEmulatorPlus-Core](https://github.com/Cosmos01/LocaleEmulatorPlus-Core).
+
+---
+
+## Fork Enhancements (New Features)
+
+Built on top of LocaleEmulatorPlus's native x86 + x64 locale emulation, this fork adds 7 quality-of-life features for visual novels and Windows games (all inherited across x86/x64 child processes):
+
+1. **Save Directory Redirection (Lazy Creation & GPU Cache Isolation)**
+   - Redirects `Documents`, `AppData` (`Roaming`/`Local`/`LocalLow`), `ProgramData`, `Public\Documents`, and `Saved Games` to a configurable folder (defaults to `%GAME_DIR%\LE_SaveData`, supporting `%GAME_DIR%`, `%GAME_NAME%`, and environment variables), with a per-app opt-out toggle.
+   - Creates directories lazily only on actual writes or migrations (no empty folder clutter), and transparently bounces GPU driver / system caches (`NVIDIA`, `Intel`, `AMD`, `D3DSCache`, `Microsoft`, `Temp`, etc.) back to the real host drive.
+2. **Automatic Old-Save Migration (with Shift-JIS Mojibake Restoration)**
+   - Automatically migrates existing saves on first access — **copying by default** (keeping originals safe) with an optional **auto-move** toggle. Strictly isolates sibling games under shared publisher folders, skips `desktop.ini`/`thumbs.db`, never overwrites newer saves, and tracks migrated entries in `.lep_migrated` to prevent deleted saves from resurrecting.
+   - Detects garbled folder/file names created when a game was previously run without locale emulation and losslessly restores them to proper Japanese names during migration.
+3. **Per-App Fake Time**
+   - Configure a custom local start time (`YYYY-MM-DD HH:MM:SS`, ticking offset mode) per application, automatically inherited by child processes.
+4. **Disable Fullscreen Mode (Prevent Resolution Changes)**
+   - Configurable globally or per app; intercepts Win32 `ChangeDisplaySettingsA/W/ExA/W`, Direct3D 9, DirectDraw, and DXGI exclusive fullscreen / resolution switches so legacy games cannot scramble your desktop resolution.
+5. **Portable Magpie Windowed Scaling Integration**
+   - Automatically detects `<LEP_DIR>\Magpie\Magpie.exe` (or a custom path in Settings) and triggers Magpie's **Windowed Mode Scaling** once the game window is responsive, automatically skipping maximized or already full-work-area windows to avoid spurious error toasts.
+6. **Per-Process Network Proxy (SOCKS5 / HTTP)**
+   - Configurable globally, per app, or via CLI (`--proxy`); hooks Winsock2 (`connect`/`WSAConnect` + `198.18.x.y` Fake-IP remote DNS), WinHTTP, WinINet, and injects `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` environment variables while bypassing loopback, LAN, and proxy self-addresses.
+7. **Installed Apps Removal & Game Registry Backup / Portable / Cleanup Tool**
+   - Built directly into the `.exe` Explorer context menu (**"Remove from Installed Apps / Backup Registry..."**) with two primary actions:
+     - **Remove from Installed Apps**: Matches entries across all 4 Windows `Uninstall` registry locations (by path, icon, uninstaller, PE metadata, or Shift-JIS mojibake, plus full searchable fallback) and removes only the registry listing without touching game files (auto-UAC for `HKLM`).
+     - **Generate Backup & Cleanup Scripts**: Combines static scanning with **runtime `NtSetValueKey` write capture** (capturing portable game registry saves while filtering out shared vendor parents and third-party codec/IME/overlay DLLs) to generate `01_完整注册表备份.reg`, a path-adaptive portable patch `02_免安装绿化导入.bat`, and `03_彻底清除游戏注册表.bat`.
 
 ---
 

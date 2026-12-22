@@ -8,7 +8,32 @@ LocaleEmulatorPlus（LEP）是一款面向 Windows 的按应用区域、代码�
 
 3.0.0 起彻底告别 .NET Framework 遗留代码，底层重写为**纯原生 C++23**（`/MT` 静态链接、零外部运行库依赖），提供 **Microsoft Store 版（Fluent / WinUI 3）**、**Fluent 便携版（WinUI 3）** 与 **原生 Win32 便携版** 三种发行形态。原生进程注入核心位于 [LocaleEmulatorPlus-Core](https://github.com/julixian/LocaleEmulatorPlus-Core)。
 
-本项目源自 [Locale Emulator](https://github.com/xupefei/Locale-Emulator) 与 [Locale Emulator Core](https://github.com/xupefei/Locale-Emulator-Core)。
+本项目源自 [Locale Emulator](https://github.com/xupefei/Locale-Emulator) 与 [Locale Emulator Core](https://github.com/xupefei/Locale-Emulator-Core)，本 Fork 对应核心仓库位于 [Cosmos01/LocaleEmulatorPlus-Core](https://github.com/Cosmos01/LocaleEmulatorPlus-Core)。
+
+---
+
+## 本分支新增功能（Fork 增强版）
+
+在原版双架构（x86 + x64）转区能力基础上，本 Fork 针对 Galgame / 单机游戏日常游玩痛点新增了以下 7 项功能（均支持 x86 & x64 子进程继承）：
+
+1. **存档目录重定向（按需惰性创建）**
+   - 在全局配置中一键启用，将游戏写入 `Documents`、`AppData`（`Roaming`/`Local`/`LocalLow`）、`ProgramData`、`Public\Documents`、`Saved Games` 的存档统一重定向到自定义目录（留空默认 `%GAME_DIR%\LE_SaveData`，支持 `%GAME_DIR%` / `%GAME_NAME%` 模板与环境变量）。
+   - 支持在「程序专属配置」中单独勾选**禁用存档重定向**；**按需惰性创建**，不预先生成空文件夹；自动将 `NVIDIA`、`Intel`、`AMD`、`D3DSCache`、`Microsoft`、`Temp` 等显卡驱动/系统缓存透明回弹回真实 C 盘，避免污染游戏存档目录。
+2. **旧存档自动迁移（含乱码旧档自动转正）**
+   - 首次访问重定向目录时自动迁移该游戏在 C 盘已有的旧存档，**默认采用安全复制（保留原档）**，也提供「自动移动已有旧存档」开关；严格隔离同社团其他游戏目录、跳过 `desktop.ini`/`thumbs.db`、不覆盖新档、并通过 `.lep_migrated` 防止删档后复活。
+   - 若旧存档此前因未转区运行导致目录名或文件名变成 Shift-JIS 乱码，可自动反推识别并在迁移时经双向无损校验**还原为正确日文名**。
+3. **程序专属伪造时间**
+   - 在「程序专属配置」中可指定起始本地时间（`YYYY-MM-DD HH:MM:SS`），支持偏移走时模式，且跨架构子进程自动继承。
+4. **禁用全屏模式（防乱改桌面分辨率）**
+   - 全局配置与程序专属配置均支持勾选，同时拦截 Win32 `ChangeDisplaySettingsA/W/ExA/W`、Direct3D 9、DirectDraw 与 DXGI 的独占全屏与分辨率切换请求，防止老游戏误触全屏把桌面分辨率和图标布局弄乱。
+5. **便携版 Magpie 窗口放大联动**
+   - 可在「设置与关于」中指定便携版 `Magpie.exe` 路径（默认自动探测 `<LEP目录>\Magpie\Magpie.exe`），全局/专属配置勾选后在游戏主窗口响应就绪时自动触发 Magpie **窗口模式缩放**（可自由拖拽调整大小），并自动跳过已最大化或已撑满工作区的窗口，避免无效报错弹窗。
+6. **单进程网络代理（SOCKS5 / HTTP）**
+   - 全局配置、程序专属配置与 CLI（`--proxy`）均支持按进程配置 `SOCKS5` 或 `HTTP` 代理（含 Winsock2 `connect`/`WSAConnect` + `198.18.x.y` Fake-IP 远端 DNS 解析 + WinHTTP / WinINet + `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` 环境变量），自动放行 `127.0.0.1`、局域网私网段与代理自身地址，跨架构子进程自动继承。
+7. **游戏「已安装应用」列表清理 & 注册表备份 / 免安装绿化 / 彻底清理工具**
+   - 集成于 `.exe` 右键子菜单 **「清理已安装列表 / 备份注册表...」**，提供两个核心操作：
+     - **从已安装应用列表中移除**：自动扫描 4 处标准 `Uninstall` 注册表（支持路径、图标、卸载程序、PE 元数据及 Shift-JIS 乱码匹配，并支持全部已安装应用筛选），仅删除系统卸载列表项，不删除游戏文件（`HKLM` 项自动 UAC 提权）。
+     - **生成备份与清理脚本**：结合静态扫描与核心层 **`NtSetValueKey` 运行时注册表写入捕获**（精确抓出免安装游戏的注册表存档，自动隔离共享厂商父键与解码器/输入法/覆盖层杂项），一键输出 `01_完整注册表备份.reg`、`02_免安装绿化导入.bat`（换盘/重装自动适配当前游戏目录路径）与 `03_彻底清除游戏注册表.bat`。
 
 ---
 
